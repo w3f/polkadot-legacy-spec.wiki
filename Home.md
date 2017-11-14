@@ -18,6 +18,7 @@ In reality almost all account indices would not represent these high accounts bu
 
 - Account 0: Unauthenticated sender. Doesn't actually do anything but represents the unauthenticated (external transaction) origin.
 - Accounts 1...: The virtual account indices.
+- Account ~8: Timestamp contract.
 - Account ~7: Balances contract. Stores a mapping from `U64` -> [`U256` (balance), `U64` (nonce)].
 - Account ~6: Authentication account. Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
 - Account ~5: Para-chain management account. Stores all things to do with para-chains including para-chain balances and current state.
@@ -37,7 +38,7 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
 - Wasm intrinsics replace each of the EVM externality functions/opcodes:
   - `CALLDATA*` -> n/a (if coming straight from a transaction message data will be passed as bytes into the function)
   - `BLOCKHASH` -> `blocks`
-  - `TIMESTAMP` -> `timestamp`
+  - `TIMESTAMP` -> n/a (there is a timestamp contract)
   - `NUMBER` -> `current_number`
   - `LOG*` -> `deposit_log`
   - `CREATE` -> `deploy` (which takes a new account index and clobbers any existing code there; no init function is run).
@@ -65,10 +66,8 @@ A block contains all information required to evaluate a relay-chain block. It in
 ```
 Block: [
     header: Header,
-    extrinsic: [
-        timestamp: U64,
-        transactions: Transaction[]
-    ]
+    transactions: Transaction[],
+    signatures: [[U256, U256, U8], ...]
 ]
 ```
 
@@ -97,7 +96,35 @@ header: [
     state_root: H256,
     transaction_root: H256,
     parachain_activity_bitfield: bytes,
-    logs: bytes[],
-    signatures: [[U256, U256, U8], ...]
+    logs: bytes[]
 ]
 ```
+
+## Relay-chain Transition Function Definition
+
+TODO
+
+# Transaction routing
+
+Importantly, the relay-chain validators do almost nothing regarding transaction routing. All heavy-lifting in terms of tracking egress (outgoing) queues is done by collators.
+
+For each block of each para-chain, there exists a set of outgoing messages. Each message has a destination para-chain. This set of messages is defined by the collator, specified in the candidate block and validated as part of the Validity Function. The set of messages must fulfil certain criteria including respecting limitations on the quantity and size of outgoing queues.
+
+We name four chain parameters:
+
+- `routing_max_messages`: The maximum number of messages that may be sent from a block in total.
+- `routing_max_messages_per_chain`: The maximum number of messages that may be sent from a block into a single other chain in total.
+- `routing_max_bytes`: The maximum number of bytes that all messages can occupy which may be sent from a block in total.
+- `routing_max_bytes_per_chain`: The maximum number of bytes that all messages can occupy which may be sent from a block into a single other chain in total.
+
+Part of the process of validation includes checking these four limitations have been respected by the candidate block.
+
+There is a notional queue for each non-equivalent ordered pair of para-chains. The trie root for each of these queues is stored on the relay chain. Collators prepare the egre
+
+[XXXX The collators, as part of their candidates, include for each (other) destination para-chain two new trie roots; one is the trie root assuming that the destination's queue was drained on this block; the other trie root is the amalgamation of the previous queue with the new queue.]
+
+NOTE: 
+
+With the egress queue accepted as valid, 
+
+
