@@ -8,16 +8,17 @@ The relay chain is a proof-of-stake blockchain in a similar balance/nonce mould 
 
 # State & Transition Function
 
-Its state is roughly similar to Ethereum: accounts are a mapping from a `U64` account index to balance (`U256`) and either a nonce (`U64`) or code (`H256`, a SHA3 of Wasm code) and storage (`H256`, a Merkle-trie root for a set of `H256` to `U8[]` mappings).
+Its state is roughly similar to Ethereum: accounts contained in it are a mapping from a `U64` account index to code (`H256`, a SHA3 of Wasm code) and storage (`H256`, a Merkle-trie root for a set of `H256` to `U8[]` mappings). All such accounts are actually known as "high accounts" since their ID is close to 2**64 and, notionally, they have a "high" privilege level.
 
-In reality almost all accounts would be basic and contain only two entries (balance and nonce). Code-bearing accounts ("high accounts") would fulfil specific functions (though over time these may expanded or contracted as changes in the protocol determine). The accounts can be listed:
+In reality almost all account indices would not represent these high accounts but rather be "virtual". High accounts would each fulfil specific functions (though over time these may expanded or contracted as changes in the protocol determine). The accounts on genesis block can be listed:
 
 - Account 0: Unauthenticated sender. Doesn't actually do anything but represents the unauthenticated (external transaction) origin.
-- Accounts 1...: The basic accounts.
-- Account ~6: Balances contract. Stores a mapping from `U64` -> [`U256` (balance), `U64` (nonce)].
-- Account ~5: Authentication account. Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
-- Account ~4: Para-chain management account. Stores all things to do with para-chains including para-chain balances and current state.
-- Account ~3: Consensus account. Stores all things consensus (including the proof-of-stake algorithm) and code is the relay-chain consensus logic.
+- Accounts 1...: The virtual account indices.
+- Account ~7: Balances contract. Stores a mapping from `U64` -> [`U256` (balance), `U64` (nonce)].
+- Account ~6: Authentication account. Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
+- Account ~5: Para-chain management account. Stores all things to do with para-chains including para-chain balances and current state.
+- Account ~4: Staking account. Stores all things to do with the proof-of-stake algorithm particularly currently staked amounts. Informs the Consensus account of its current validator set.
+- Account ~3: Consensus account. Stores all things consensus and code is the relay-chain consensus logic. Requires to be informed of the current validator set and can be queried for behaviour profiles.
 - Account ~2: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, create DOTs, &c. Hosts and acts on stake-voting activities.
 - Account ~1: System origin. Doesn't actually do anything but represents the system origin.
 
@@ -34,6 +35,10 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
   - `BLOCKHASH` -> `blocks[]`
   - `TIMESTAMP` -> `current_time`
   - `NUMBER` -> `current_number`
+  - `LOG*` -> `deposit_log`
+  - `CREATE` -> `deploy` (which takes a new account index and clobbers any existing code there; no init function is run).
+  - `CALL` -> `call`
+  - `RETURN` -> (`return` in Wasm)
   - `BALANCE` -> n/a
   - `ORIGIN` -> n/a
   - `GASPRICE` -> n/a
@@ -42,10 +47,6 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
   - `DIFFICULTY` -> n/a
   - `GASLIMIT` -> n/a
   - `GAS` -> n/a
-  - `LOG*` -> n/a
-  - `CREATE` -> `deploy` (which takes a new account index and clobbers any existing code there; no init function is run).
-  - `CALL` -> `call`
-  - `RETURN` -> (`return` in Wasm)
   - `CALLCODE`/`DELEGATECALL`/`SUICIDE` -> n/a
 
 
