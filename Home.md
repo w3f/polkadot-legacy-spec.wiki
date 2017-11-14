@@ -10,6 +10,10 @@ The relay chain is a proof-of-stake blockchain in a similar balance/nonce mould 
 
 Its state is roughly similar to Ethereum: accounts contained in it are a mapping from a `U64` account index to code (`H256`, a SHA3 of Wasm code) and storage (`H256`, a Merkle-trie root for a set of `H256` to `U8[]` mappings). All such accounts are actually known as "high accounts" since their ID is close to 2**64 and, notionally, they have a "high" privilege level.
 
+```
+state := U64 => [ code_hash: H256, storage_root: H256 ]
+```
+
 In reality almost all account indices would not represent these high accounts but rather be "virtual". High accounts would each fulfil specific functions (though over time these may expanded or contracted as changes in the protocol determine). The accounts on genesis block can be listed:
 
 - Account 0: Unauthenticated sender. Doesn't actually do anything but represents the unauthenticated (external transaction) origin.
@@ -33,7 +37,7 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
 - Wasm intrinsics replace each of the EVM externality functions/opcodes:
   - `CALLDATA*` -> n/a (if coming straight from a transaction message data will be passed as bytes into the function)
   - `BLOCKHASH` -> `blocks`
-  - `TIMESTAMP` -> `last_time`
+  - `TIMESTAMP` -> `timestamp`
   - `NUMBER` -> `current_number`
   - `LOG*` -> `deposit_log`
   - `CREATE` -> `deploy` (which takes a new account index and clobbers any existing code there; no init function is run).
@@ -54,9 +58,31 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
 
 Data structures are RLP-encoded using normative Ethereum RLP.
 
+## Block
+
+A block contains all information required to evaluate a relay-chain block. It includes extrinsic data specific to the relay chain.
+
+```
+Block: [
+    header: Header,
+    extrinsic: [
+        timestamp: U64,
+        transactions: Transaction[]
+    ]
+]
+```
+
 ## Transaction
 
-Transaction: [ destination: `u64`, function_name: `string`, message_data: [...] ]
+Transactions are isolatable components of extrinsic data used in blocks to describe specific communications from the external world.
+
+```
+Transaction: [
+    destination: U64,
+    function_name: bytes,
+    message_data: [...]
+]
+```
 
 - `destination` is the contract on which the function will be called.
 - `function_name` is the name of the function of the contract that will be called.
@@ -64,12 +90,14 @@ Transaction: [ destination: `u64`, function_name: `string`, message_data: [...] 
 
 ## Header
 
-- `parent_hash`: `H256`
-- `number`: `U64`
-- `state_root`: `H256`
-- `transaction_root`: `H256`
-- `parachain_activity_bitfield`: `bytes`
-- `logs`: `[]`
-- `signatures`: `[[r1, s1, v1], ...]`
-
-
+```
+header: [
+    parent_hash: H256,
+    number: U64,
+    state_root: H256,
+    transaction_root: H256,
+    parachain_activity_bitfield: bytes,
+    logs: bytes[],
+    signatures: [[U256, U256, U8], ...]
+]
+```
