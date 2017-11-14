@@ -12,12 +12,12 @@ Its state is roughly similar to Ethereum: accounts are a mapping from a `U64` ac
 
 In reality almost all accounts would be basic and contain only two entries (balance and nonce). Code-bearing accounts ("high accounts") would fulfil specific functions (though over time these may expanded or contracted as changes in the protocol determine). The accounts can be listed:
 
-Account 0: Left intentionally null.
-Accounts 1...: The basic accounts.
-Account ~4: Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
-Account ~3: Parachain management account. Stores all things to do with parachains including parachain balances and current state.
-Account ~2: Consensus account. Stores all things consensus (including the proof-of-stake algorithm) and code is the relay-chain consensus logic.
-Account ~1: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, create DOTs, &c. Hosts and acts on stake-voting activities.
+- Account 0: Left intentionally null.
+- Accounts 1...: The basic accounts.
+- Account ~4: Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
+- Account ~3: Parachain management account. Stores all things to do with parachains including parachain balances and current state.
+- Account ~2: Consensus account. Stores all things consensus (including the proof-of-stake algorithm) and code is the relay-chain consensus logic.
+- Account ~1: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, create DOTs, &c. Hosts and acts on stake-voting activities.
 
 For PoC-1, high accounts are likely to be built-in, though eventually they should be implemented as Wasm contracts.
 
