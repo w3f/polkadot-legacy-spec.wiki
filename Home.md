@@ -32,8 +32,8 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
 - High accounts do not harbour or increment a nonce when deploying.
 - Wasm intrinsics replace each of the EVM externality functions/opcodes:
   - `CALLDATA*` -> n/a (if coming straight from a transaction message data will be passed as bytes into the function)
-  - `BLOCKHASH` -> `blocks[]`
-  - `TIMESTAMP` -> `current_time`
+  - `BLOCKHASH` -> `blocks`
+  - `TIMESTAMP` -> `last_time`
   - `NUMBER` -> `current_number`
   - `LOG*` -> `deposit_log`
   - `CREATE` -> `deploy` (which takes a new account index and clobbers any existing code there; no init function is run).
@@ -50,11 +50,26 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
   - `CALLCODE`/`DELEGATECALL`/`SUICIDE` -> n/a
 
 
+# Data formats
+
 Data structures are RLP-encoded using normative Ethereum RLP.
+
+## Transaction
 
 Transaction: [ destination: `u64`, function_name: `string`, message_data: [...] ]
 
 - `destination` is the contract on which the function will be called.
 - `function_name` is the name of the function of the contract that will be called.
 - `message_data` are the parameters to be passed into the function; this is a rich data segment and will be interpreted according to the function's prototype. It should contain exactly the number of the elements as the function's prototype; if any of the function's prototype elements are structured in nature, then the structure of this parameters should reflect that. A more specific mapping between RLP and Wasm ABI will be provided in due course.
+
+## Header
+
+- `parent_hash`: `H256`
+- `number`: `U64`
+- `state_root`: `H256`
+- `transaction_root`: `H256`
+- `parachain_activity_bitfield`: `bytes`
+- `logs`: `[]`
+- `signatures`: `[[r1, s1, v1], ...]`
+
 
