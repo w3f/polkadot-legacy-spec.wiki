@@ -12,12 +12,14 @@ Its state is roughly similar to Ethereum: accounts are a mapping from a `U64` ac
 
 In reality almost all accounts would be basic and contain only two entries (balance and nonce). Code-bearing accounts ("high accounts") would fulfil specific functions (though over time these may expanded or contracted as changes in the protocol determine). The accounts can be listed:
 
-- Account 0: Left intentionally null.
+- Account 0: Unauthenticated sender. Doesn't actually do anything but represents the unauthenticated (external transaction) origin.
 - Accounts 1...: The basic accounts.
-- Account ~4: Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
-- Account ~3: Parachain management account. Stores all things to do with parachains including parachain balances and current state.
-- Account ~2: Consensus account. Stores all things consensus (including the proof-of-stake algorithm) and code is the relay-chain consensus logic.
-- Account ~1: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, create DOTs, &c. Hosts and acts on stake-voting activities.
+- Account ~6: Balances contract. Stores a mapping from `U64` -> [`U256` (balance), `U64` (nonce)].
+- Account ~5: Authentication account. Basic account lookup account. Stores a mapping `U64` -> `H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). All `U64`s begin at `0x1`.
+- Account ~4: Para-chain management account. Stores all things to do with para-chains including para-chain balances and current state.
+- Account ~3: Consensus account. Stores all things consensus (including the proof-of-stake algorithm) and code is the relay-chain consensus logic.
+- Account ~2: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, create DOTs, &c. Hosts and acts on stake-voting activities.
+- Account ~1: System origin. Doesn't actually do anything but represents the system origin.
 
 For PoC-1, high accounts are likely to be built-in, though eventually they should be implemented as Wasm contracts.
 
@@ -26,16 +28,13 @@ The transition function may be compared to Ethereum, where:
 is mostly similar to an unmetered variant of Ethereum runnong  that all but removes smart contracts. Exceptions:
 
 - Utilisation of Wasm engine for code execution rather than EVM.
-- Code-bearing accounts do not harbour or increment a nonce when deploying.
+- High accounts do not harbour or increment a nonce when deploying.
 - Wasm intrinsics replace each of the EVM externality functions/opcodes:
-  - `ADDRESS` -> `account_index`
-  - `BALANCE` -> `balances[]`
-  - `CALLVALUE` -> `incoming_value`
-  - `CALLDATA*` -> `incoming_data`
-  - `CODE*` -> `this_code`
+  - `CALLDATA*` -> n/a (if coming straight from a transaction message data will be passed as bytes into the function)
   - `BLOCKHASH` -> `blocks[]`
   - `TIMESTAMP` -> `current_time`
   - `NUMBER` -> `current_number`
+  - `BALANCE` -> n/a
   - `ORIGIN` -> n/a
   - `GASPRICE` -> n/a
   - `EXTCODE` -> n/a
@@ -49,4 +48,12 @@ is mostly similar to an unmetered variant of Ethereum runnong  that all but remo
   - `RETURN` -> (`return` in Wasm)
   - `CALLCODE`/`DELEGATECALL`/`SUICIDE` -> n/a
 
+
+Data structures are RLP-encoded using normative Ethereum RLP.
+
+Transaction: [ destination: `u64`, function_name: `string`, message_data: [...] ]
+
+- `destination` is the contract on which the function will be called.
+- `function_name` is the name of the function of the contract that will be called.
+- `message_data` are the parameters to be passed into the function; this is a rich data segment and will be interpreted according to the function's prototype. It should contain exactly the number of the elements as the function's prototype; if any of the function's prototype elements are structured in nature, then the structure of this parameters should reflect that. A more specific mapping between RLP and Wasm ABI will be provided in due course.
 
