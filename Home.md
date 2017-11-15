@@ -54,17 +54,29 @@ The transition function is mostly similar to an unmetered variant of Ethereum th
   - `GAS` -> n/a
   - `CALLCODE`/`DELEGATECALL`/`SUICIDE` -> n/a
 
-In summary, the normative block processing mechanism is:
-- check the header is valid RLP with correct item formats;
-- check the block is internally valid;
-- check the `parent_hash` references a validated block (and, in the normative case, the current validated head);
-- create a revertible state `S`;
-- using `S` as the underlying mutable state, execute, from the System account a call into the Administration account the function "start_block", passing it the block header. If this call aborts, then the block is aborted and considered invalid. It should not be processed again.
-- If `start_block` doesn't abort, then still using `S`, for each transaction `tx` in the transactions list of the block, execute, from the Unauthenticated account, a call `tx.function_name` on the destination account `tx.destination` passing in `tx.parameters`. If any transaction aborts, then the block is aborted and considered invalid. It should not be processed again.
-- 
+In summary, the normative block processing mechanism for a block `block` is:
 
+- check the block is valid RLP with correct item formats;
+- let `header := block.header`;
+- check the `header.transactions_root` properly reflects `block.transactions`;
+- check a validated block is stored by the node for `header.number - 1` and that its header-hash is `header.parent_hash` (in the normative case, this will be the current validated head);
+- let `S` be the state at the end of the execution of block `header.parent_hash`; let `validator_set := S.Consensus.validator_set()`; ensure that `S.Consensus.check_seal(validator_set, block)` does not abortl if it aborts, ; (This will check the `signatures` segment lists the correct number of valid validator signatures with the validator set given by the Consensus account. We require `check_seal` to be stateless with any required state information passed in through `validator_set` to facilitate parallisation.)
+- ensure `S` is mutable but that any mutations do not get committed except where explicitly noted;
+- `System` calls `S.Administration.start_block(block)`; if it aborts, revert/discard `S` and the block is considered invalid.
+- for each transaction `tx` in `block.transactions`, `Unauthenticated` calls `tx.destination[tx.function_name](tx.params...)`. If a transaction aborts, then the block is aborted and considered invalid.
+- `System` calls `S.Administration.end_block(block)`; if it aborts, revert/discard `S` and the block is considered invalid.
+
+### Invalid blocks
+
+If a block is considered invalid and should be marked so it is not processed again.
 
 ## Consensus
+
+Consensus is managed in three parts:
+
+- a PBFT-like instant-finality mechanism that provides forward-verifiable finality on a single relay-chain block;
+- a progressive para-chain candidate determination routine that provides a decentralised means of forming eventual consensus over a set of para-chain candidates that fulfil certain criteria;
+- a simple leader-based mechanism for relay-chain transaction collation.
 
 # Data formats
 
@@ -132,8 +144,6 @@ There is a notional queue for each non-equivalent ordered pair of para-chains. T
 
 [XXXX The collators, as part of their candidates, include for each (other) destination para-chain two new trie roots; one is the trie root assuming that the destination's queue was drained on this block; the other trie root is the amalgamation of the previous queue with the new queue.]
 
-NOTE: 
+NOTE:
 
-With the egress queue accepted as valid, 
-
-
+With the egress queue accepted as valid,
