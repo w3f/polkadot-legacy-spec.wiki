@@ -18,14 +18,13 @@ In reality almost all account indices would not represent these high accounts bu
 
 - Account 0: Unauthenticated sender. Doesn't actually do anything but represents the unauthenticated (external transaction) origin.
 - Accounts 1...: The virtual account indices.
-- Account ~8: Timestamp contract.
-- Account ~7: Balances contract. Stores a mapping from `U64 -> [ balance: U256, nonce: U64 ]`.
+- Account ~7: Timestamp contract. Stores the current time. May be called from the unauthenticated account once per block.
 - Account ~6: Authentication account. Basic account lookup account. Stores a mapping `U64 -> H160` providing a partial public-key derivative ("address", similar to an Ethereum address) for each account index. Can be used to register new accounts (in return for some price). Registration begins at some index greater than zero (likely to be 1 + the number of genesis allocations). The current index increments with each new account registered. A nominal fee (whose value may be set by the Administration contract) is payable for each new account registered.
-- Account ~5: Para-chain management account. Stores all things to do with para-chains including para-chain balances and current state.
-- Account ~4: Staking account. Stores all things to do with the proof-of-stake algorithm particularly currently staked amounts. Informs the Consensus account of its current validator set.
-- Account ~3: Consensus account. Stores all things consensus and code is the relay-chain consensus logic. Requires to be informed of the current validator set and can be queried for behaviour profiles.
-- Account ~2: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, create DOTs, &c. Hosts and acts on stake-voting activities. Acts as entry point in block execution.
-- Account ~1: System origin. Doesn't actually do anything but represents the system origin.
+- Account ~5: Para-chain management account. Stores all things to do with para-chains including para-chain balances, their validation function, queue information and current state.
+- Account ~4: Staking account. Stores all things to do with the proof-of-stake algorithm particularly currently staked amounts as a mapping from `U64 -> [ balance: U256, nonce: U64 ]`. Informs the Consensus account of its current validator set. Hosts stake-voting.
+- Account ~3: Consensus account. Stores all things consensus and code is the relay-chain consensus logic. Requires to be informed of the current validator set and can be queried for behaviour profiles. Checks validator signatures.
+- Account ~2: Administration account. Stores and administers low-level chain parameters. Can unilaterally read and replace code/storage in all accounts, &c. Hosts and acts on stake-voting activities. Acts as entry point in block execution.
+- Account ~1: System origin. Provides low-level interaction with header fields. Represents the system origin.
 
 For PoC-1, high accounts are likely to be built-in, though eventually they should be implemented as Wasm contracts.
 
@@ -35,28 +34,20 @@ The transition function is mostly similar to an unmetered variant of Ethereum th
 
 - Utilisation of Wasm engine for code execution rather than EVM.
 - High accounts do not harbour or increment a nonce when deploying.
-- Wasm intrinsics replace each of the EVM externality functions/opcodes:
-  - `BLOCKHASH` -> `get_block_hash`
-  - `NUMBER` -> `get_current_number`
-  - `LOG*` -> `deposit_log`
+- Wasm intrinsics replace some of the EVM externality functions/opcodes, the rest are unneeded:
+  - `BLOCKHASH` -> n/a (provided by `System.block_hash()`)
+  - `NUMBER` -> n/a (provided by `System.current_number()`)
+  - `LOG*` -> `System.deposit_log()`
   - `CREATE` -> `deploy` (which takes a new account index and clobbers any existing code there; no init function is run).
-  - `CALL` -> `call`
+  - `CALL` -> `call` or `call_const`
   - `RETURN` -> n/a (`return` in Wasm)
   - `CALLDATA*` -> n/a (if coming straight from a transaction message data will be passed as bytes into the function)
   - `TIMESTAMP` -> n/a (there is a timestamp contract)
-  - `BALANCE` -> n/a
-  - `ORIGIN` -> n/a
-  - `GASPRICE` -> n/a
-  - `EXTCODE` -> n/a
-  - `COINBASE` -> n/a
-  - `DIFFICULTY` -> n/a
-  - `GASLIMIT` -> n/a
-  - `GAS` -> n/a
-  - `CALLCODE`/`DELEGATECALL`/`SUICIDE` -> n/a
+  - `BALANCE`/`ORIGIN`/`GASPRICE`/`EXTCODE`/`COINBASE`/`DIFFICULTY`/`GASLIMIT`/`GAS`/`CALLCODE`/`DELEGATECALL`/`SUICIDE` -> n/a
 
-In summary, the normative block processing mechanism for a block `block` is:
+In summary, the normative block processing mechanism for a block is:
 
-- check the block is valid RLP with correct item formats;
+- check the block data is valid RLP with correct item formats; let `block` be the structured data;
 - let `header := block.header`;
 - check the `header.transactions_root` properly reflects `block.transactions`;
 - check a validated block is stored by the node for `header.number - 1` and that its header-hash is `header.parent_hash` (in the normative case, this will be the current validated head);
